@@ -29,7 +29,7 @@ cp .env.example .env
 Edit `.env` with your certificate paths:
 
 ```env
-CONFLUENCE_HOST=https://collaborate.akamai.com/confluence
+CONFLUENCE_HOST=https://api.collaborate.akamai.com/confluence
 CONFLUENCE_CLIENT_CERT=/Users/yourname/.certs/your-cert.pem
 CONFLUENCE_CLIENT_KEY=/Users/yourname/.certs/your-key.pem
 CONFLUENCE_INSECURE_SKIP_VERIFY=true

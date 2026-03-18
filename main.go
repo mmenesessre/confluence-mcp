@@ -21,68 +21,59 @@ func main() {
 	// Load environment file if specified
 	if *envFile != "" {
 		if err := godotenv.Load(*envFile); err != nil {
-			fmt.Printf("⚠️  Warning: Error loading env file %s: %v\n", *envFile, err)
+			fmt.Printf("Warning: Error loading env file %s: %v\n", *envFile, err)
 		} else {
-			fmt.Printf("✅ Loaded environment variables from %s\n", *envFile)
+			fmt.Printf("Loaded environment variables from %s\n", *envFile)
 		}
 	}
 
-	// Check authentication configuration
+	// Validate configuration
 	confluenceHost := os.Getenv("CONFLUENCE_HOST")
 	confluenceEmail := os.Getenv("CONFLUENCE_EMAIL")
 	confluenceToken := os.Getenv("CONFLUENCE_TOKEN")
 	clientCert := os.Getenv("CONFLUENCE_CLIENT_CERT")
 	clientKey := os.Getenv("CONFLUENCE_CLIENT_KEY")
 
-	// Determine which authentication method is being used
 	usingBasicAuth := confluenceEmail != "" && confluenceToken != ""
 	usingCertAuth := clientCert != "" && clientKey != ""
 
 	if confluenceHost == "" {
-		fmt.Println("❌ Configuration Error: CONFLUENCE_HOST is required")
-		fmt.Println()
-		fmt.Println("Please set CONFLUENCE_HOST to your Confluence instance URL")
+		fmt.Println("Configuration Error: CONFLUENCE_HOST is required")
+		fmt.Println("  Set CONFLUENCE_HOST to your Confluence instance URL")
 		os.Exit(1)
 	}
 
 	if !usingBasicAuth && !usingCertAuth {
-		fmt.Println("❌ Configuration Error: No authentication method configured")
-		fmt.Println()
-		fmt.Println("You must configure either:")
-		fmt.Println()
-		fmt.Println("Option 1 - Basic Authentication (API Token):")
-		fmt.Println("  CONFLUENCE_EMAIL=your-email@example.com")
-		fmt.Println("  CONFLUENCE_TOKEN=your-api-token")
-		fmt.Println()
-		fmt.Println("Option 2 - Client Certificate Authentication:")
-		fmt.Println("  CONFLUENCE_CLIENT_CERT=/path/to/client.crt")
-		fmt.Println("  CONFLUENCE_CLIENT_KEY=/path/to/client.key")
-		fmt.Println()
-		fmt.Println("📋 Setup Instructions:")
-		fmt.Println("1. For API token: Get it from https://id.atlassian.com/manage-profile/security/api-tokens")
-		fmt.Println("2. For certificates: Contact your Atlassian administrator")
-		fmt.Println()
-		fmt.Println("Example .env file:")
-		fmt.Println("   CONFLUENCE_HOST=https://your-domain.atlassian.net")
-		fmt.Println("   # For Basic Auth:")
-		fmt.Println("   CONFLUENCE_EMAIL=your-email@example.com")
-		fmt.Println("   CONFLUENCE_TOKEN=your-api-token")
-		fmt.Println("   # OR for Certificate Auth:")
-		fmt.Println("   CONFLUENCE_CLIENT_CERT=/path/to/client.crt")
-		fmt.Println("   CONFLUENCE_CLIENT_KEY=/path/to/client.key")
-		fmt.Println()
+		fmt.Println("Configuration Error: No authentication method configured")
+		fmt.Println("  Option 1 - API Token: CONFLUENCE_EMAIL + CONFLUENCE_TOKEN")
+		fmt.Println("  Option 2 - Client Cert: CONFLUENCE_CLIENT_CERT + CONFLUENCE_CLIENT_KEY")
 		os.Exit(1)
 	}
 
-	fmt.Println("✅ Configuration validated successfully")
-	fmt.Printf("🔗 Connected to: %s\n", confluenceHost)
+	fmt.Printf("Host: %s\n", confluenceHost)
 
 	if usingCertAuth {
-		fmt.Println("🔐 Using client certificate authentication")
-		fmt.Printf("   Certificate: %s\n", clientCert)
+		fmt.Printf("Auth: client certificate (%s)\n", clientCert)
 	} else if usingBasicAuth {
-		fmt.Println("🔑 Using API token authentication")
-		fmt.Printf("   Email: %s\n", confluenceEmail)
+		fmt.Printf("Auth: API token (%s)\n", confluenceEmail)
+	}
+
+	if pat := os.Getenv("CONFLUENCE_TOKEN"); pat != "" && !usingBasicAuth {
+		fmt.Println("Auth: Personal Access Token configured")
+	}
+
+	// Report cookie configuration
+	cookieFile := os.Getenv("CONFLUENCE_COOKIE_FILE")
+	cookies := os.Getenv("CONFLUENCE_COOKIES")
+
+	switch {
+	case cookieFile != "":
+		fmt.Printf("Cookies: reading dynamically from %s\n", cookieFile)
+	case cookies != "":
+		fmt.Println("Cookies: loaded from CONFLUENCE_COOKIES env var")
+	case usingCertAuth:
+		fmt.Println("Cookies: NONE - EAA/SPX proxy will likely reject requests")
+		fmt.Println("  Set CONFLUENCE_COOKIE_FILE or CONFLUENCE_COOKIES")
 	}
 
 	mcpServer := server.NewMCPServer(
@@ -99,12 +90,10 @@ func main() {
 	tools.RegisterSpaceTool(mcpServer)
 	tools.RegisterContentTool(mcpServer)
 
-	fmt.Println()
-	fmt.Println("🚀 Starting Confluence MCP Server...")
-	fmt.Println()
+	fmt.Println("Starting Confluence MCP Server...")
 
 	if err := server.ServeStdio(mcpServer); err != nil && !isContextCanceled(err) {
-		log.Fatalf("❌ Server error: %v", err)
+		log.Fatalf("Server error: %v", err)
 	}
 }
 
@@ -113,13 +102,9 @@ func isContextCanceled(err error) bool {
 	if err == nil {
 		return false
 	}
-
-	// Check if it's directly context.Canceled
 	if errors.Is(err, context.Canceled) {
 		return true
 	}
-
-	// Check if the error message contains context canceled
 	errMsg := strings.ToLower(err.Error())
 	return strings.Contains(errMsg, "context canceled") ||
 		strings.Contains(errMsg, "operation was canceled") ||
